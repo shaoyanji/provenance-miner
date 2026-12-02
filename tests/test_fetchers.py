@@ -5,9 +5,8 @@ import json
 import pytest
 
 from provminer.fetchers import JSONFileFetcher, RSSFetcher, StaticFetcher
-from provminer.pipeline import Candidate
 from provminer.models import Source
-
+from provminer.pipeline import Candidate
 
 RSS = """<?xml version="1.0" encoding="UTF-8"?>
 <rss version="2.0">

@@ -1,7 +1,5 @@
 from __future__ import annotations
 
-import pytest
-
 from provminer.models import Gate, RejectionReason, Source
 from provminer.pipeline import Candidate, Pipeline, PipelineConfig, run_pipeline
 
