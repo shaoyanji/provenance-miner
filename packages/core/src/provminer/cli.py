@@ -20,8 +20,8 @@ from pathlib import Path
 from .calibration import Outcome, calibrate
 from .fetchers import (
     Cache,
-    Fetcher,
     FeedURLFetcher,
+    Fetcher,
     HTTPFetcher,
     JSONFileFetcher,
     RSSFetcher,
