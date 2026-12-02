@@ -336,7 +336,8 @@ class HTTPFetcher:
     def _default_opener(self, url: str, timeout: float, user_agent: str) -> bytes:
         req = urllib.request.Request(url, headers={"User-Agent": user_agent})
         with urllib.request.urlopen(req, timeout=timeout) as resp:  # noqa: S310
-            return resp.read()
+            body: bytes = resp.read()
+            return body
 
     def _get(self, url: str) -> bytes:
         opener = self._opener or self._default_opener

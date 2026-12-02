@@ -83,9 +83,21 @@ _SENTENCE_SPLIT = re.compile(r"(?<=[.!?])\s+(?=[A-Z0-9\"'(])")
 
 # Hedges that mark a sentence as commentary rather than a fact.
 _HEDGES = (
-    "i think", "i believe", "in my opinion", "we think", "we believe",
-    "could be", "might be", "may be", "perhaps", "arguably", "it seems",
-    "seems likely", "probably", "hopefully", "in our view",
+    "i think",
+    "i believe",
+    "in my opinion",
+    "we think",
+    "we believe",
+    "could be",
+    "might be",
+    "may be",
+    "perhaps",
+    "arguably",
+    "it seems",
+    "seems likely",
+    "probably",
+    "hopefully",
+    "in our view",
 )
 
 # Question and exclamation openers are almost never claims.
@@ -93,8 +105,18 @@ _NON_CLAIM_START = ("why ", "how ", "what ", "when ", "who ", "should ")
 
 _NUMBER = re.compile(r"\d")
 _MONTHS = (
-    "january", "february", "march", "april", "may", "june", "july", "august",
-    "september", "october", "november", "december",
+    "january",
+    "february",
+    "march",
+    "april",
+    "may",
+    "june",
+    "july",
+    "august",
+    "september",
+    "october",
+    "november",
+    "december",
 )
 _DATE_HINT = re.compile(
     r"\b(" + "|".join(_MONTHS) + r")\b|\b(19|20)\d{2}\b|\bq[1-4]\b",

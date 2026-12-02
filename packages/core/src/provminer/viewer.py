@@ -107,7 +107,7 @@ def render_html(report: MiningReport, *, title: str | None = None) -> str:
     parts.append(f"<h1>{_e(report.query)}</h1>")
     parts.append(
         f'<p class="sub">{summary["accepted"]} accepted, {summary["rejected"]} rejected '
-        f'({summary["acceptance_rate"]:.0%} acceptance)</p>'
+        f"({summary['acceptance_rate']:.0%} acceptance)</p>"
     )
 
     parts.append('<div class="stats">')

@@ -1,13 +1,13 @@
 """CLI for provenance-miner.
 
-    provminer mine --query "solar output Q3" --input candidates.json --out report.md
-    provminer mine --query "..." --input feed.xml --format rss --json report.json
-    provminer mine --query "..." --url https://example.com/feed.xml --format rss
-    provminer mine --query "..." --urls urls.txt --html report.html
-    provminer score --claim "..." --known known.txt
-    provminer calibrate --outcomes outcomes.json
-    provminer serve --port 8080
-    provminer demo
+provminer mine --query "solar output Q3" --input candidates.json --out report.md
+provminer mine --query "..." --input feed.xml --format rss --json report.json
+provminer mine --query "..." --url https://example.com/feed.xml --format rss
+provminer mine --query "..." --urls urls.txt --html report.html
+provminer score --claim "..." --known known.txt
+provminer calibrate --outcomes outcomes.json
+provminer serve --port 8080
+provminer demo
 """
 
 from __future__ import annotations
@@ -20,6 +20,7 @@ from pathlib import Path
 from .calibration import Outcome, calibrate
 from .fetchers import (
     Cache,
+    Fetcher,
     FeedURLFetcher,
     HTTPFetcher,
     JSONFileFetcher,
@@ -41,7 +42,7 @@ def _read_known(path: str | None) -> list[str]:
     ]
 
 
-def _build_fetcher(args: argparse.Namespace):
+def _build_fetcher(args: argparse.Namespace) -> Fetcher:
     """Pick a fetcher from the flags. File inputs win over network inputs."""
     if args.input:
         p = Path(args.input)
@@ -122,8 +123,7 @@ def cmd_mine(args: argparse.Namespace) -> int:
 
     s = report.to_dict()["summary"]
     print(
-        f"{s['accepted']} accepted / {s['rejected']} rejected "
-        f"({s['acceptance_rate']:.0%} acceptance)",
+        f"{s['accepted']} accepted / {s['rejected']} rejected ({s['acceptance_rate']:.0%} acceptance)",
         file=sys.stderr,
     )
 
@@ -263,7 +263,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 def main(argv: list[str] | None = None) -> int:
     args = build_parser().parse_args(argv)
-    return args.func(args)
+    return int(args.func(args))
 
 
 if __name__ == "__main__":

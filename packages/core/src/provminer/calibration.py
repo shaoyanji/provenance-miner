@@ -18,6 +18,10 @@ from __future__ import annotations
 
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:  # pragma: no cover
+    from .models import MiningReport
 
 # Default bands: [0.0, 0.5), [0.5, 0.6), ... [0.9, 1.0]
 DEFAULT_BANDS: tuple[float, ...] = (0.0, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0)
@@ -143,10 +147,7 @@ class CalibrationReport:
         for b in self.bands:
             if not b.total:
                 continue
-            lines.append(
-                f"| {b.label} | {b.total} | {b.held} | {b.hit_rate:.0%} | "
-                f"{b.midpoint:.2f} | {b.gap:+.2f} |"
-            )
+            lines.append(f"| {b.label} | {b.total} | {b.held} | {b.hit_rate:.0%} | {b.midpoint:.2f} | {b.gap:+.2f} |")
         lines.append("")
 
         worst = self.worst_band
@@ -188,7 +189,7 @@ def calibrate(
 
 
 def outcomes_from_report(
-    report,
+    report: MiningReport,
     verdicts: Mapping[str, bool],
 ) -> list[Outcome]:
     """Build outcomes from a :class:`MiningReport` and a fingerprint→held map.

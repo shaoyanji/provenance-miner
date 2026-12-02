@@ -121,9 +121,7 @@ class Pipeline:
             except ValueError:
                 raise ValueError(f"config.{name} is not a timestamp: {value!r}") from None
         if self.config.since and self.config.until and parse_time(self.config.since) >= parse_time(self.config.until):
-            raise ValueError(
-                f"config.since ({self.config.since}) must be before config.until ({self.config.until})"
-            )
+            raise ValueError(f"config.since ({self.config.since}) must be before config.until ({self.config.until})")
 
     # -- gates ---------------------------------------------------------
 
@@ -132,13 +130,19 @@ class Pipeline:
             return Rejection(c.claim, RejectionReason.NO_SOURCE, Gate.INGEST, "empty claim")
         if not c.source.url.startswith(("http://", "https://")):
             return Rejection(
-                c.claim, RejectionReason.NO_SOURCE, Gate.INGEST,
-                f"source url is not http(s): {c.source.url!r}", c.source.url,
+                c.claim,
+                RejectionReason.NO_SOURCE,
+                Gate.INGEST,
+                f"source url is not http(s): {c.source.url!r}",
+                c.source.url,
             )
         if self.config.blocked_domains and c.source.domain in self.config.blocked_domains:
             return Rejection(
-                c.claim, RejectionReason.UNVERIFIABLE, Gate.INGEST,
-                f"blocked domain {c.source.domain}", c.source.url,
+                c.claim,
+                RejectionReason.UNVERIFIABLE,
+                Gate.INGEST,
+                f"blocked domain {c.source.domain}",
+                c.source.url,
             )
         return None
 
@@ -147,8 +151,11 @@ class Pipeline:
         for marker in self.config.opinion_markers:
             if marker in lowered:
                 return Rejection(
-                    c.claim, RejectionReason.OPINION, Gate.VERIFY,
-                    f"opinion marker {marker!r}", c.source.url,
+                    c.claim,
+                    RejectionReason.OPINION,
+                    Gate.VERIFY,
+                    f"opinion marker {marker!r}",
+                    c.source.url,
                 )
 
         if c.observed_at:
@@ -156,15 +163,20 @@ class Pipeline:
                 observed = parse_time(c.observed_at)
             except ValueError:
                 return Rejection(
-                    c.claim, RejectionReason.UNVERIFIABLE, Gate.VERIFY,
-                    f"unparseable observed_at {c.observed_at!r}", c.source.url,
+                    c.claim,
+                    RejectionReason.UNVERIFIABLE,
+                    Gate.VERIFY,
+                    f"unparseable observed_at {c.observed_at!r}",
+                    c.source.url,
                 )
 
             if self.config.max_age_days > 0:
                 cutoff = datetime.now(timezone.utc) - timedelta(days=self.config.max_age_days)
                 if observed < cutoff:
                     return Rejection(
-                        c.claim, RejectionReason.STALE, Gate.VERIFY,
+                        c.claim,
+                        RejectionReason.STALE,
+                        Gate.VERIFY,
                         f"observed {observed.date()}, older than {self.config.max_age_days}d",
                         c.source.url,
                     )
@@ -184,8 +196,11 @@ class Pipeline:
                 raise ValueError(f"config.since is not a timestamp: {self.config.since!r}") from None
             if observed < start:
                 return Rejection(
-                    c.claim, RejectionReason.OUT_OF_SCOPE, Gate.VERIFY,
-                    f"observed {observed.date()} before window start {start.date()}", c.source.url,
+                    c.claim,
+                    RejectionReason.OUT_OF_SCOPE,
+                    Gate.VERIFY,
+                    f"observed {observed.date()} before window start {start.date()}",
+                    c.source.url,
                 )
         if self.config.until:
             try:
@@ -194,8 +209,11 @@ class Pipeline:
                 raise ValueError(f"config.until is not a timestamp: {self.config.until!r}") from None
             if observed >= end:
                 return Rejection(
-                    c.claim, RejectionReason.OUT_OF_SCOPE, Gate.VERIFY,
-                    f"observed {observed.date()} at or after window end {end.date()}", c.source.url,
+                    c.claim,
+                    RejectionReason.OUT_OF_SCOPE,
+                    Gate.VERIFY,
+                    f"observed {observed.date()} at or after window end {end.date()}",
+                    c.source.url,
                 )
         return None
 
@@ -203,8 +221,11 @@ class Pipeline:
         fp = fingerprint(c.claim)
         if fp in self._accepted_fingerprints:
             return Rejection(
-                c.claim, RejectionReason.DUPLICATE, Gate.DEDUPE,
-                f"identical fingerprint {fp}", c.source.url,
+                c.claim,
+                RejectionReason.DUPLICATE,
+                Gate.DEDUPE,
+                f"identical fingerprint {fp}",
+                c.source.url,
             )
 
         # Numeric guard: two claims that assert different values for the same
@@ -216,8 +237,11 @@ class Pipeline:
                 sim = self._similarity.score(c.claim, existing.claim)
                 if sim >= self.config.duplicate_threshold:
                     return Rejection(
-                        c.claim, RejectionReason.DUPLICATE, Gate.DEDUPE,
-                        f"{sim:.0%} overlap with {existing.fingerprint}", c.source.url,
+                        c.claim,
+                        RejectionReason.DUPLICATE,
+                        Gate.DEDUPE,
+                        f"{sim:.0%} overlap with {existing.fingerprint}",
+                        c.source.url,
                     )
             return None
 
@@ -225,8 +249,11 @@ class Pipeline:
             sim = self._similarity.score(c.claim, existing.claim)
             if sim >= self.config.duplicate_threshold:
                 return Rejection(
-                    c.claim, RejectionReason.DUPLICATE, Gate.DEDUPE,
-                    f"{sim:.0%} overlap with {existing.fingerprint}", c.source.url,
+                    c.claim,
+                    RejectionReason.DUPLICATE,
+                    Gate.DEDUPE,
+                    f"{sim:.0%} overlap with {existing.fingerprint}",
+                    c.source.url,
                 )
         return None
 
@@ -236,15 +263,20 @@ class Pipeline:
         sim, match = best_match(c.claim, known, self._similarity)
         if sim >= self.config.known_threshold:
             return Rejection(
-                c.claim, RejectionReason.ALREADY_KNOWN, Gate.NOVELTY,
-                f"{sim:.0%} overlap with known claim: {match[:60]}", c.source.url,
+                c.claim,
+                RejectionReason.ALREADY_KNOWN,
+                Gate.NOVELTY,
+                f"{sim:.0%} overlap with known claim: {match[:60]}",
+                c.source.url,
             )
         return None
 
     def _gate_score(self, c: Candidate) -> Rejection | None:
         if c.confidence < self.config.min_confidence:
             return Rejection(
-                c.claim, RejectionReason.LOW_CONFIDENCE, Gate.SCORE,
+                c.claim,
+                RejectionReason.LOW_CONFIDENCE,
+                Gate.SCORE,
                 f"confidence {c.confidence:.2f} < {self.config.min_confidence:.2f}",
                 c.source.url,
             )
@@ -252,7 +284,9 @@ class Pipeline:
             impact = self.impact(c)
             if impact < self.config.min_impact:
                 return Rejection(
-                    c.claim, RejectionReason.LOW_CONFIDENCE, Gate.SCORE,
+                    c.claim,
+                    RejectionReason.LOW_CONFIDENCE,
+                    Gate.SCORE,
                     f"impact {impact:.2f} < {self.config.min_impact:.2f}",
                     c.source.url,
                 )
@@ -275,9 +309,7 @@ class Pipeline:
         recency = self._recency(c)
         specificity = self._specificity(c.claim)
 
-        return round(
-            (w_conf * confidence + w_rec * recency + w_spec * specificity) / total_w, 4
-        )
+        return round((w_conf * confidence + w_rec * recency + w_spec * specificity) / total_w, 4)
 
     def _recency(self, c: Candidate) -> float:
         """1.0 for today, decaying linearly to 0.0 at ``max_age_days``."""

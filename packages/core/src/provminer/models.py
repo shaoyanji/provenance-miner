@@ -187,7 +187,45 @@ class MiningReport:
 
 
 _STOPWORDS = frozenset(
-    ["a", "an", "and", "are", "as", "at", "be", "been", "but", "by", "for", "from", "had", "has", "have", "if", "in", "into", "is", "it", "its", "of", "on", "or", "that", "the", "their", "then", "there", "these", "they", "this", "to", "was", "were", "will", "with"]
+    [
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "been",
+        "but",
+        "by",
+        "for",
+        "from",
+        "had",
+        "has",
+        "have",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "its",
+        "of",
+        "on",
+        "or",
+        "that",
+        "the",
+        "their",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "to",
+        "was",
+        "were",
+        "will",
+        "with",
+    ]
 )
 
 _NON_WORD = re.compile(r"[^a-z0-9 ]+")
@@ -242,10 +280,7 @@ def render_markdown(report: MiningReport) -> str:
     lines.append(f"# Evidence report: {report.query}")
     lines.append("")
     s = report.to_dict()["summary"]
-    lines.append(
-        f"**{s['accepted']} accepted**, {s['rejected']} rejected "
-        f"({s['acceptance_rate']:.0%} acceptance)."
-    )
+    lines.append(f"**{s['accepted']} accepted**, {s['rejected']} rejected ({s['acceptance_rate']:.0%} acceptance).")
     if s["rejection_counts"]:
         parts = ", ".join(f"{k} ×{v}" for k, v in s["rejection_counts"].items())
         lines.append(f"Rejections: {parts}")

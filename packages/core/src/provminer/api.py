@@ -160,7 +160,7 @@ def mine(payload: Any, store: Store) -> dict[str, Any]:
     return {"id": report_id, "report": body}
 
 
-def make_handler(store: Store):
+def make_handler(store: Store) -> type[BaseHTTPRequestHandler]:
     """Build a request handler bound to ``store``."""
 
     class Handler(BaseHTTPRequestHandler):

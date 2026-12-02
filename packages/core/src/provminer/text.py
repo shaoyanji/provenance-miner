@@ -31,7 +31,45 @@ from dataclasses import dataclass, field
 # --------------------------------------------------------------------------
 
 STOPWORDS = frozenset(
-    ["a", "an", "and", "are", "as", "at", "be", "been", "but", "by", "for", "from", "had", "has", "have", "if", "in", "into", "is", "it", "its", "of", "on", "or", "that", "the", "their", "then", "there", "these", "they", "this", "to", "was", "were", "will", "with"]
+    [
+        "a",
+        "an",
+        "and",
+        "are",
+        "as",
+        "at",
+        "be",
+        "been",
+        "but",
+        "by",
+        "for",
+        "from",
+        "had",
+        "has",
+        "have",
+        "if",
+        "in",
+        "into",
+        "is",
+        "it",
+        "its",
+        "of",
+        "on",
+        "or",
+        "that",
+        "the",
+        "their",
+        "then",
+        "there",
+        "these",
+        "they",
+        "this",
+        "to",
+        "was",
+        "were",
+        "will",
+        "with",
+    ]
 )
 
 # --------------------------------------------------------------------------
@@ -91,9 +129,7 @@ _NUMBER = re.compile(
     r"(?<![\w.])"
     r"(?P<num>-?\d{1,3}(?:,\d{3})+(?:\.\d+)?|-?\d+(?:\.\d+)?)"
     r"\s*"
-    r"(?P<unit>%|percent|pct|percentage|"
-    + "|".join(re.escape(u) for u in _UNITS)
-    + r")?"
+    r"(?P<unit>%|percent|pct|percentage|" + "|".join(re.escape(u) for u in _UNITS) + r")?"
     r"(?![\w])",
     re.IGNORECASE,
 )
@@ -189,9 +225,33 @@ def _by_unit(facts: Iterable[str]) -> dict[str, frozenset[str]]:
 # Corporate suffixes that carry no identity. Stripped from the *end* of a
 # multi-token entity only, so "AG" inside a sentence is untouched.
 _CORP_SUFFIXES: frozenset[str] = frozenset(
-    {"se", "inc", "ltd", "limited", "gmbh", "ag", "corp", "corporation", "plc",
-     "sa", "nv", "bv", "spa", "co", "company", "group", "holdings", "holding",
-     "llc", "lp", "kk", "oy", "ab", "as", "asa"}
+    {
+        "se",
+        "inc",
+        "ltd",
+        "limited",
+        "gmbh",
+        "ag",
+        "corp",
+        "corporation",
+        "plc",
+        "sa",
+        "nv",
+        "bv",
+        "spa",
+        "co",
+        "company",
+        "group",
+        "holdings",
+        "holding",
+        "llc",
+        "lp",
+        "kk",
+        "oy",
+        "ab",
+        "as",
+        "asa",
+    }
 )
 
 
