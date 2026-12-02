@@ -4,30 +4,58 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "provenance-miner"
-version = "0.0.1"
+version = "0.4.0"
 description = "Sourced-fact extraction with a full audit trail"
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "Shaoyan (Matt) Ji" }]
-keywords = ["provenance", "evidence", "llm", "agents", "audit"]
+keywords = ["provenance", "evidence", "llm", "agents", "audit", "calibration"]
 classifiers = [
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
     "License :: OSI Approved :: MIT License",
     "Operating System :: OS Independent",
+    "Typing :: Typed",
 ]
 dependencies = []
 
 [project.optional-dependencies]
-dev = ["pytest>=7", "pytest-cov"]
+dev = ["pytest>=7", "pytest-cov", "ruff>=0.4"]
 
 [project.scripts]
 provminer = "provminer.cli:main"
 
+[project.urls]
+Homepage = "https://github.com/shaoyanji/provenance-miner"
+Issues = "https://github.com/shaoyanji/provenance-miner/issues"
+Roadmap = "https://github.com/shaoyanji/provenance-miner/blob/main/ROADMAP.md"
+
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+provminer = ["py.typed"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src"]
 addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM"]
+ignore = ["E501"]
+
+[tool.coverage.run]
+source = ["src/provminer"]
+branch = true
+
+[tool.coverage.report]
+exclude_lines = ["pragma: no cover", "if TYPE_CHECKING:", "raise NotImplementedError"]
