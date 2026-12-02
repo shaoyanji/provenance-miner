@@ -46,6 +46,17 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     sub.add_parser("ensure-bucket", help="create the report bucket if it does not exist")
 
+    reap = sub.add_parser(
+        "reap-stale-runs",
+        help="fail runs that were committed but never enqueued (they hold quota)",
+    )
+    reap.add_argument(
+        "--older-than-seconds",
+        type=int,
+        default=None,
+        help="defaults to settings.stale_queued_run_seconds",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "create-tenant":
         tenant_id, slug, key = create_tenant(args.name, args.slug, args.plan, args.key_name)
@@ -58,6 +69,13 @@ def main(argv: Sequence[str] | None = None) -> int:
     elif args.command == "ensure-bucket":
         get_report_store().ensure_bucket()
         print("bucket ready")
+    elif args.command == "reap-stale-runs":
+        from pmcloud.settings import get_settings
+
+        threshold = args.older_than_seconds or get_settings().stale_queued_run_seconds
+        with session_scope() as session:
+            count = repo.runs.reap_stale_queued(session, older_than_seconds=threshold)
+        print(f"failed {count} stale queued run(s) older than {threshold}s")
     return 0
 
 

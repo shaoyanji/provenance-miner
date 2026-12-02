@@ -70,7 +70,15 @@ class TestSource:
         assert Source(url="https://example.com/a/b").domain == "example.com"
 
     def test_domain_ignores_port_path(self):
-        assert Source(url="http://sub.example.org:8080/x").domain == "sub.example.org:8080"
+        # The hostname is what a blocklist matches on, so the port must not be
+        # part of it: a blocked "example.com" has to catch :8443 too.
+        assert Source(url="http://sub.example.org:8080/x").domain == "sub.example.org"
+
+    def test_domain_ignores_userinfo(self):
+        assert Source(url="https://user:pw@example.com/x").domain == "example.com"
+
+    def test_domain_of_garbage_is_empty(self):
+        assert Source(url="not a url").domain == ""
 
 
 class TestEvidence:

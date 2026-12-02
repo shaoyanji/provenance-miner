@@ -8,6 +8,8 @@ dist/
 .coverage
 htmlcov/
 .provminer-cache/
-reports/
+# reports/ is deliberately NOT ignored: .github/workflows/mine.yml writes
+# there and peter-evans/create-pull-request respects .gitignore, so ignoring
+# it would silently stop the scheduled report PR from ever opening.
 .venv/
 venv/

@@ -375,6 +375,10 @@ class HTTPFetcher:
 
     def fetch(self, query: str) -> list[Candidate]:
         self.errors = []
+        # The budget is per run, not per fetcher. Without this reset a reused
+        # fetcher would treat the documented per-run cap as a lifetime cap and
+        # start rejecting a domain before the cache is even consulted.
+        self._hits = {}
         out: list[Candidate] = []
 
         for url in self.urls:

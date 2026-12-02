@@ -184,6 +184,17 @@ class Pipeline:
             window = self._window_rejection(c, observed)
             if window is not None:
                 return window
+        elif self.config.since or self.config.until:
+            # A window was requested but this candidate has no observation
+            # time, so it cannot be shown to fall inside it. Accepting it would
+            # silently widen the window to "everything undated".
+            return Rejection(
+                c.claim,
+                RejectionReason.OUT_OF_SCOPE,
+                Gate.VERIFY,
+                "no observed_at, so it cannot be placed in the requested window",
+                c.source.url,
+            )
 
         return None
 

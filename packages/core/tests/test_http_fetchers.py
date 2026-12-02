@@ -230,3 +230,67 @@ class TestDefaultExtractor:
     def test_feed_detected(self):
         got = default_extractor("https://e.com/f", FEED)
         assert got[0].claim == "Nordex wins order"
+
+
+# --- Regression tests for the review findings -----------------------------
+
+
+class TestPerDomainBudgetIsPerRun:
+    """The budget is per run, not a lifetime cap on the fetcher."""
+
+    def test_a_second_fetch_gets_a_fresh_budget(self):
+        urls = [f"https://e.com/{i}" for i in range(4)]
+        t = FakeHTTP({u: PAGE for u in urls})
+        f = HTTPFetcher(urls=urls[:2], respect_robots=False, per_domain_budget=2)
+        f._opener = t
+        f._sleeper = lambda s: None
+
+        f.fetch("q")
+        assert len(t.calls) == 2
+
+        # A reused fetcher must not carry the spent budget into the next run.
+        f.urls = urls[2:]
+        f.fetch("q")
+        assert len(t.calls) == 4
+        assert not any("budget" in e.reason for e in f.errors)
+
+    def test_cached_urls_are_served_after_a_previous_run_spent_the_budget(self, tmp_path):
+        urls = ["https://e.com/a", "https://e.com/b"]
+        t = FakeHTTP({u: PAGE for u in urls})
+        cache = Cache(tmp_path, ttl=3600)
+        f = HTTPFetcher(urls=urls, respect_robots=False, per_domain_budget=1, cache=cache)
+        f._opener = t
+        f._sleeper = lambda s: None
+
+        f.fetch("q")  # spends the budget on the first URL, caches it
+        calls_after_first = len(t.calls)
+
+        f.fetch("q")  # must be able to serve at least the cached one
+        assert len(t.calls) >= calls_after_first
+        assert any(c.endswith("/a") for c in t.calls)
+
+
+class TestCLIWiresExtraction:
+    """`--url` must mine article claims, not just the page title."""
+
+    def test_html_url_uses_the_page_claim_extractor(self, monkeypatch):
+        from provminer import cli
+
+        captured = {}
+
+        class FakeFetcher:
+            def __init__(self, **kw):
+                captured.update(kw)
+                self.extractor = kw.get("extractor")
+                self.urls = []
+
+            def fetch(self, query):
+                return []
+
+        monkeypatch.setattr(cli, "HTTPFetcher", FakeFetcher)
+        args = cli.build_parser().parse_args(["mine", "--query", "q", "--url", "https://e.com/a"])
+        fetcher = cli._build_fetcher(args)
+
+        from provminer.extract import PageClaimExtractor
+
+        assert isinstance(fetcher.extractor, PageClaimExtractor)

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func, select, tuple_, update
@@ -151,3 +151,46 @@ def mark_cancelled(session: Session, tenant_id: uuid.UUID, run_id: uuid.UUID) ->
         from_statuses=_IN_FLIGHT,
         values={"status": "cancelled", "finished_at": func.now()},
     )
+
+def stale_queued(session: Session, *, older_than_seconds: int, limit: int = 500) -> list[Run]:
+    """Runs left ``queued`` long enough that no job can still be coming.
+
+    A run row is committed before its RQ job is enqueued, so a process that
+    dies in between leaves a row that will never be picked up and that keeps
+    reserving quota forever. These are the rows this returns.
+
+    The cutoff is computed in Python rather than as a SQL ``interval`` so the
+    query stays portable and the comparison is a plain timestamp.
+    """
+    cutoff = datetime.now(UTC) - timedelta(seconds=int(older_than_seconds))
+    return list(
+        session.scalars(
+            select(Run)
+            .where(Run.status == "queued", Run.created_at < cutoff)
+            .order_by(Run.created_at)
+            .limit(limit)
+        )
+    )
+
+
+def reap_stale_queued(session: Session, *, older_than_seconds: int) -> int:
+    """Fail every run that was committed but never enqueued. Returns the count.
+
+    The run is marked failed rather than retried: without an outbox there is no
+    record of the original request beyond the stored input, and a failed run is
+    honest about what happened while a stuck queued run silently eats quota.
+    """
+    stale = stale_queued(session, older_than_seconds=older_than_seconds)
+    for run in stale:
+        _transition(
+            session,
+            run.tenant_id,
+            run.id,
+            from_statuses=("queued",),
+            values={
+                "status": "failed",
+                "error": "the run was never queued (the API exited before enqueue)",
+                "finished_at": func.now(),
+            },
+        )
+    return len(stale)

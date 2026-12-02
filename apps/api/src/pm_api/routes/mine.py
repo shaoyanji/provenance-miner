@@ -93,9 +93,20 @@ def start_run(
     except (ValueError, TypeError) as exc:
         raise ApiError("validation_error", f"config: {exc}") from None
 
+    # A URL run has no candidates yet, but each page can yield up to
+    # `max_claims_per_page` claims. Reserving zero would let a burst of pending
+    # URL runs slip past the monthly claim cap entirely, because in_flight()
+    # sums input_count and that would be 0 for every one of them.
+    reserved_claims = len(candidates)
+    if urls:
+        reserved_claims = max(
+            reserved_claims,
+            len(urls) * settings.max_claims_per_page,
+        )
+
     # Serialise this tenant's submissions so the quota check cannot be raced.
     repo.tenants.lock(session, tenant.id)
-    _check_quota(session, tenant.id, tenant.plan, len(candidates))
+    _check_quota(session, tenant.id, tenant.plan, reserved_claims)
 
     run_id = uuid.uuid4()
     with log_context(run_id=str(run_id)):
@@ -117,7 +128,7 @@ def start_run(
             api_key_id=principal.key.id,
             query=body.query,
             config=config,
-            input_count=len(candidates),
+            input_count=reserved_claims,
         )
         # The row must be visible to the worker before the job is.
         session.commit()
@@ -135,5 +146,12 @@ def start_run(
             session.commit()
             raise ApiError("internal_error", "the run could not be queued; retry") from None
 
-        logger.info("run queued", extra={"input_count": len(candidates), "urls": len(urls)})
+        logger.info(
+            "run queued",
+            extra={
+                "input_count": len(candidates),
+                "reserved_claims": reserved_claims,
+                "urls": len(urls),
+            },
+        )
     return MineAccepted(id=run_id, status="queued", poll_url=f"/v1/runs/{run_id}")

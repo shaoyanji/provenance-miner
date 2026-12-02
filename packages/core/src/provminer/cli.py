@@ -18,6 +18,7 @@ import sys
 from pathlib import Path
 
 from .calibration import Outcome, calibrate
+from .extract import PageClaimExtractor
 from .fetchers import (
     Cache,
     FeedURLFetcher,
@@ -68,12 +69,18 @@ def _build_fetcher(args: argparse.Namespace) -> Fetcher:
             timeout=args.timeout,
         )
         if args.urls:
+            http.extractor = PageClaimExtractor()
             return URLDirectoryFetcher(Path(args.urls), http)
         fmt = args.format
         if fmt == "auto":
             fmt = "rss" if Path(args.url).suffix.lower() in {".xml", ".rss", ".atom"} else "html"
         if fmt == "rss":
             return FeedURLFetcher(args.url, http)
+        # An HTML page needs real body extraction: without an extractor the
+        # fetcher falls back to `default_extractor`, which emits only the page
+        # title, so `--url` would mine headlines instead of the article's
+        # factual claims.
+        http.extractor = PageClaimExtractor()
         http.urls = [args.url]
         return http
 

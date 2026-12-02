@@ -150,3 +150,55 @@ class TestExtractionNote:
         r = run_pipeline("q", [cand("gas at 94 percent", extraction_note="page-claims")])
         assert r.evidence[0].extraction_note == "page-claims"
         assert r.to_dict()["evidence"][0]["extraction_note"] == "page-claims"
+
+
+# --- Regression tests for the review findings -----------------------------
+
+
+class TestWindowRequiresDates:
+    """A requested window must not silently widen to "everything undated"."""
+
+    def test_undated_candidate_is_rejected_when_since_is_set(self):
+        cfg = PipelineConfig(since="2026-01-01T00:00:00Z")
+        r = run_pipeline("q", [cand("gas storage at 94 percent")], config=cfg)
+        assert len(r.evidence) == 0
+        assert r.rejections[0].reason == RejectionReason.OUT_OF_SCOPE
+        assert "no observed_at" in r.rejections[0].detail
+
+    def test_undated_candidate_is_rejected_when_until_is_set(self):
+        cfg = PipelineConfig(until="2026-12-31T00:00:00Z")
+        r = run_pipeline("q", [cand("gas storage at 94 percent")], config=cfg)
+        assert len(r.evidence) == 0
+        assert r.rejections[0].reason == RejectionReason.OUT_OF_SCOPE
+
+    def test_undated_candidate_is_accepted_without_a_window(self):
+        r = run_pipeline("q", [cand("gas storage at 94 percent")])
+        assert len(r.evidence) == 1
+
+    def test_dated_candidate_inside_the_window_still_passes(self):
+        cfg = PipelineConfig(since="2026-01-01T00:00:00Z", until="2026-12-31T00:00:00Z")
+        r = run_pipeline(
+            "q",
+            [cand("gas storage at 94 percent", observed_at="2026-11-01T00:00:00Z")],
+            config=cfg,
+        )
+        assert len(r.evidence) == 1
+
+
+class TestBlockedDomainMatchesHostname:
+    """A blocklist entry must catch the host whatever the port or userinfo."""
+
+    def test_blocked_domain_with_port_is_rejected(self):
+        cfg = PipelineConfig(blocked_domains=("example.com",))
+        r = run_pipeline("q", [cand("a b c", "https://example.com:8443/x")], config=cfg)
+        assert r.rejections[0].reason == RejectionReason.UNVERIFIABLE
+
+    def test_blocked_domain_with_userinfo_is_rejected(self):
+        cfg = PipelineConfig(blocked_domains=("example.com",))
+        r = run_pipeline("q", [cand("a b c", "https://user:pw@example.com/x")], config=cfg)
+        assert r.rejections[0].reason == RejectionReason.UNVERIFIABLE
+
+    def test_a_different_host_is_still_allowed(self):
+        cfg = PipelineConfig(blocked_domains=("example.com",))
+        r = run_pipeline("q", [cand("a b c", "https://notexample.com/x")], config=cfg)
+        assert len(r.evidence) == 1

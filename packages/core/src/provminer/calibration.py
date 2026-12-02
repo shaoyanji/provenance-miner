@@ -49,6 +49,7 @@ class Band:
     high: float
     total: int = 0
     held: int = 0
+    confidence_sum: float = 0.0
 
     @property
     def hit_rate(self) -> float:
@@ -59,12 +60,24 @@ class Band:
         return (self.low + self.high) / 2
 
     @property
+    def mean_confidence(self) -> float:
+        """The band's actual mean confidence, falling back to its midpoint.
+
+        The midpoint is a poor stand-in for a wide band: an outcome at 0.49 in
+        the 0.0-0.5 band would be scored as a 0.25 prediction, which can hide
+        real overconfidence. Use what was actually claimed.
+        """
+        if self.total and self.confidence_sum > 0:
+            return self.confidence_sum / self.total
+        return self.midpoint
+
+    @property
     def gap(self) -> float:
         """Predicted confidence minus observed hit rate.
 
         Positive means overconfident: you claimed more than you delivered.
         """
-        return self.midpoint - self.hit_rate
+        return self.mean_confidence - self.hit_rate
 
     @property
     def label(self) -> str:
@@ -77,6 +90,7 @@ class Band:
             "held": self.held,
             "hit_rate": round(self.hit_rate, 4),
             "midpoint": round(self.midpoint, 4),
+            "mean_confidence": round(self.mean_confidence, 4),
             "gap": round(self.gap, 4),
         }
 
@@ -147,14 +161,14 @@ class CalibrationReport:
         for b in self.bands:
             if not b.total:
                 continue
-            lines.append(f"| {b.label} | {b.total} | {b.held} | {b.hit_rate:.0%} | {b.midpoint:.2f} | {b.gap:+.2f} |")
+            lines.append(f"| {b.label} | {b.total} | {b.held} | {b.hit_rate:.0%} | {b.mean_confidence:.2f} | {b.gap:+.2f} |")
         lines.append("")
 
         worst = self.worst_band
         if worst is not None:
             lines.append(
                 f"**Overconfident band:** {worst.label} claims held up {worst.hit_rate:.0%} "
-                f"of the time against a predicted {worst.midpoint:.2f} "
+                f"of the time against a predicted {worst.mean_confidence:.2f} "
                 f"(gap {worst.gap:+.2f}). Discount this band."
             )
         else:
@@ -181,6 +195,7 @@ def calibrate(
             last = i == len(buckets) - 1
             if (b.low <= o.confidence < b.high) or (last and o.confidence == b.high):
                 b.total += 1
+                b.confidence_sum += o.confidence
                 if o.held:
                     b.held += 1
                 break

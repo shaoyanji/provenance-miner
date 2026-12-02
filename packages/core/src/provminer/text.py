@@ -161,9 +161,9 @@ def _canonical_number(num: str, unit: str | None) -> str | None:
     unit = _UNIT_ALIASES.get(unit, unit)
 
     if unit == "pct":
-        # "0.94" as a bare fraction is the same claim as "94%".
-        if value < 1 and "." in raw:
-            value *= 100
+        # An explicit percent value is already a percentage: "0.5%" means half
+        # a percent, not 50%. Only a *bare* decimal below 1 is a fraction that
+        # should be scaled, and that case is handled below.
         return f"{_fmt(value)}pct"
 
     # A bare decimal below 1 with no unit is a fraction of something: treat it
@@ -312,13 +312,24 @@ class EntityResolver:
                 continue
 
             tok = toks[i]
-            if self.strip_suffixes and tok in _CORP_SUFFIXES:
-                # A bare corporate suffix carries no identity: drop it.
+            # A corporate suffix is only meaningless when it is acting as a
+            # suffix, i.e. it directly follows the name it belongs to. Standalone
+            # "group" or "company" can carry meaning ("the group reported..."),
+            # so dropping those would make distinct claims look identical to the
+            # similarity and novelty gates.
+            # A suffix needs a name in front of it. "the group reported" has an
+            # article there, so "group" is a noun and must be kept.
+            is_suffix_position = (
+                bool(out)
+                and out[-1] not in _CORP_SUFFIXES
+                and out[-1] not in STOPWORDS
+            )
+            if self.strip_suffixes and is_suffix_position and tok in _CORP_SUFFIXES:
                 i += 1
                 continue
 
             resolved = self.resolve(tok)
-            if self.strip_suffixes and resolved in _CORP_SUFFIXES:
+            if self.strip_suffixes and is_suffix_position and resolved in _CORP_SUFFIXES:
                 i += 1
                 continue
             out.append(resolved)

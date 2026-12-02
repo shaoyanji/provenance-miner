@@ -34,6 +34,13 @@ class Settings(BaseSettings):
     max_body_bytes: int = Field(default=8_000_000, ge=1)
     max_candidates_per_run: int = Field(default=5_000, ge=1)
     max_source_urls_per_run: int = Field(default=50, ge=1)
+    # How many claims one fetched page may contribute. Used to reserve quota
+    # for URL-sourced runs, which have no candidates at submit time.
+    max_claims_per_page: int = Field(default=20, ge=1)
+    # A run row is committed before its job is enqueued. If the API dies in
+    # between, the row stays queued and keeps reserving quota; the reaper fails
+    # anything queued longer than this.
+    stale_queued_run_seconds: int = Field(default=900, ge=60)
 
     # -- worker fetching -------------------------------------------------
     fetch_cache_dir: str = "/tmp/provminer-cache"  # noqa: S108 - overridable scratch dir

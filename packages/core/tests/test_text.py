@@ -137,3 +137,48 @@ class TestCanonicalFingerprint:
     def test_canonical_key_is_sorted(self):
         key = canonical_key("beta alpha gamma")
         assert key == "alpha beta gamma"
+
+
+# --- Regression tests for the review findings -----------------------------
+
+
+class TestSubOnePercent:
+    """An explicit percent value is already a percentage."""
+
+    def test_half_a_percent_is_not_fifty_percent(self):
+        assert numeric_facts("output rose 0.5%") == frozenset({"0.5pct"})
+
+    def test_half_a_percent_conflicts_with_fifty(self):
+        # After the fix these are different facts, so the numeric guard must
+        # see a conflict and stop dedupe from discarding one of them.
+        assert numbers_conflict("output rose 0.5%", "output rose 50%")
+
+    def test_bare_fraction_still_meets_its_percent_form(self):
+        assert numeric_facts("storage at 0.94") == frozenset({"94pct"})
+        assert numeric_facts("storage at 94%") == frozenset({"94pct"})
+
+    def test_bare_fraction_and_percent_do_not_conflict(self):
+        assert not numbers_conflict("storage at 0.94", "storage at 94%")
+
+
+class TestCorporateSuffixStripping:
+    """Suffixes are only meaningless in suffix position."""
+
+    def test_trailing_suffix_is_stripped(self):
+        r = EntityResolver()
+        assert r.resolve_tokens(["nordex", "se"]) == ["nordex"]
+
+    def test_leading_group_is_kept(self):
+        r = EntityResolver()
+        # "the group reported" — "group" is a real noun here, not a suffix.
+        assert "group" in r.resolve_tokens(["group", "reported", "losses"])
+
+    def test_company_as_a_standalone_word_is_kept(self):
+        r = EntityResolver()
+        assert "company" in r.resolve_tokens(["the", "company", "cut", "guidance"])
+
+    def test_distinct_claims_do_not_collapse(self):
+        r = EntityResolver()
+        a = r.resolve_tokens(["the", "group", "reported", "losses"])
+        b = r.resolve_tokens(["the", "company", "reported", "losses"])
+        assert a != b

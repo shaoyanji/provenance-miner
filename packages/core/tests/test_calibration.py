@@ -135,3 +135,31 @@ class TestOutcomesFromReport:
         r = MiningReport(query="q")
         r.evidence = [Evidence("x", Source(url="https://e.com"), "", 0.9)]
         assert outcomes_from_report(r, {}) == []
+
+
+# --- Regression test for the review finding -------------------------------
+
+
+class TestBandUsesMeanConfidence:
+    """A wide band must be judged on what was actually claimed."""
+
+    def test_mean_confidence_is_used_not_the_midpoint(self):
+        b = Band(0.0, 0.5, total=2, held=0, confidence_sum=0.98)
+        # midpoint would be 0.25; the real mean is 0.49
+        assert b.mean_confidence == pytest.approx(0.49)
+        assert b.gap == pytest.approx(0.49)
+
+    def test_a_wide_band_can_show_overconfidence(self):
+        # Two outcomes at 0.49 that both failed: the midpoint hides this.
+        report = calibrate([Outcome("a", 0.49, False), Outcome("b", 0.49, False)])
+        band = report.bands[0]
+        assert band.mean_confidence == pytest.approx(0.49)
+        assert band.gap > 0.4
+
+    def test_band_without_confidence_data_falls_back_to_midpoint(self):
+        b = Band(0.8, 0.9, total=10, held=5)
+        assert b.mean_confidence == pytest.approx(0.85)
+
+    def test_to_dict_exposes_mean_confidence(self):
+        b = Band(0.0, 0.5, total=1, held=1, confidence_sum=0.4)
+        assert b.to_dict()["mean_confidence"] == pytest.approx(0.4)

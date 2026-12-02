@@ -17,6 +17,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import urllib.parse
 from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
@@ -63,8 +64,17 @@ class Source:
 
     @property
     def domain(self) -> str:
-        m = re.match(r"^https?://([^/]+)", self.url)
-        return m.group(1).lower() if m else ""
+        """The bare hostname: no port, no userinfo, lowercased.
+
+        A blocklist entry of ``example.com`` has to catch
+        ``https://example.com:8443/x`` and ``https://user@example.com/x`` too,
+        so the authority is parsed rather than regex-matched.
+        """
+        try:
+            host = urllib.parse.urlsplit(self.url).hostname
+        except ValueError:
+            return ""
+        return (host or "").lower()
 
     def to_dict(self) -> dict[str, Any]:
         return asdict(self)
