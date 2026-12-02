@@ -153,7 +153,7 @@ def mark_cancelled(session: Session, tenant_id: uuid.UUID, run_id: uuid.UUID) ->
     )
 
 
-def stale_queued(session: Session, *, older_than_seconds: int, limit: int = 500) -> list[Run]:
+def _stale_queued(session: Session, *, older_than_seconds: int, limit: int = 500) -> list[Run]:
     """Runs left ``queued`` long enough that no job can still be coming.
 
     A run row is committed before its RQ job is enqueued, so a process that
@@ -181,7 +181,7 @@ def reap_stale_queued(session: Session, *, older_than_seconds: int) -> int:
     record of the original request beyond the stored input, and a failed run is
     honest about what happened while a stuck queued run silently eats quota.
     """
-    stale = stale_queued(session, older_than_seconds=older_than_seconds)
+    stale = _stale_queued(session, older_than_seconds=older_than_seconds)
     for run in stale:
         _transition(
             session,

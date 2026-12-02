@@ -124,7 +124,9 @@ def test_every_repository_function_requires_tenant_id() -> None:
 
 
 def test_unscoped_allowlist_is_small_and_real() -> None:
-    assert len(repositories.UNSCOPED) <= 6
+    # 5: key resolution, tenant creation, tenant lookup, readiness, and the
+    # cross-tenant stale-run reaper.
+    assert len(repositories.UNSCOPED) <= 5
     for qualified in repositories.UNSCOPED:
         module_name, _, name = qualified.partition(".")
         assert callable(getattr(getattr(repositories, module_name), name))

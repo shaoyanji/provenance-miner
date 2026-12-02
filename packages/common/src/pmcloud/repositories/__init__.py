@@ -19,6 +19,10 @@ UNSCOPED = frozenset(
         "tenants.create",
         "tenants.find_by_slug",
         "health.ping",
+        # The stale-run reaper is cross-tenant by definition: it sweeps every
+        # tenant's orphaned queued runs. It cannot take a tenant_id because it
+        # does not know which tenants are affected until it looks.
+        "runs.reap_stale_queued",
     }
 )
 
