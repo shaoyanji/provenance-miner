@@ -1,0 +1,110 @@
+# Local development stack: `docker compose up` gives a working API on :8000.
+#
+# Every credential comes from the environment (.env, see .env.example). The
+# `:-` fallbacks are local-only development values so a clean checkout starts
+# without any setup; they are not used anywhere else and must not be reused.
+
+x-app-env: &app-env
+  DATABASE_URL: postgresql://${POSTGRES_USER:-provminer}:${POSTGRES_PASSWORD:-provminer-local-dev}@postgres:5432/${POSTGRES_DB:-provminer}
+  REDIS_URL: redis://redis:6379/0
+  S3_ENDPOINT_URL: http://minio:9000
+  S3_PUBLIC_ENDPOINT_URL: ${S3_PUBLIC_ENDPOINT_URL:-http://localhost:9000}
+  S3_REGION: ${S3_REGION:-us-east-1}
+  S3_BUCKET: ${S3_BUCKET:-provminer-reports}
+  S3_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-provminer}
+  S3_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-provminer-local-dev}
+  LOG_LEVEL: ${LOG_LEVEL:-INFO}
+  RUN_TIMEOUT_SECONDS: ${RUN_TIMEOUT_SECONDS:-300}
+  REPORT_URL_TTL_SECONDS: ${REPORT_URL_TTL_SECONDS:-900}
+
+x-api-image: &api-image
+  build:
+    context: .
+    dockerfile: apps/api/Dockerfile
+  image: provenance-miner-api:dev
+
+services:
+  postgres:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-provminer}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-provminer-local-dev}
+      POSTGRES_DB: ${POSTGRES_DB:-provminer}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  redis:
+    image: redis:7
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  minio:
+    # MinIO no longer publishes minio/minio on Docker Hub or quay.io; this is
+    # the maintained build of the same server. See docs/DECISIONS.md.
+    image: cgr.dev/chainguard/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-provminer}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-provminer-local-dev}
+    ports:
+      - "127.0.0.1:${MINIO_PORT:-9000}:9000"
+      - "127.0.0.1:${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - miniodata:/data
+    healthcheck:
+      # The image ships bash but no curl.
+      test: ["CMD", "bash", "-c", ": > /dev/tcp/127.0.0.1/9000"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  # Release step: schema migrations and the report bucket. Runs to completion
+  # before the api and worker start; neither of them migrates on boot.
+  migrate:
+    <<: *api-image
+    command: ["sh", "-c", "alembic upgrade head && pm-admin ensure-bucket"]
+    environment: *app-env
+    depends_on:
+      postgres: { condition: service_healthy }
+      minio: { condition: service_healthy }
+    restart: "no"
+
+  api:
+    <<: *api-image
+    environment: *app-env
+    ports:
+      - "127.0.0.1:${API_PORT:-8000}:8000"
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request,sys; sys.exit(0 if urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=3).status == 200 else 1)"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/worker/Dockerfile
+    image: provenance-miner-worker:dev
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+      redis: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  miniodata:
