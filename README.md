@@ -56,7 +56,7 @@ Each gate is a pure function of `(candidate, state)`, so you can test one in iso
 ## Install
 
 ```sh
-pip install -e ".[dev]"
+pip install -e "packages/core[dev]"
 ```
 
 Requires Python 3.10+. No runtime dependencies — stdlib only.
@@ -75,7 +75,7 @@ provminer mine --query "energy" --url https://example.com/feed.xml --format rss 
   --cache-dir .provminer-cache --min-interval 2
 
 # fetch a list of pages and extract claims from the article bodies
-provminer mine --query "energy" --urls examples/urls.txt --html report.html
+provminer mine --query "energy" --urls packages/core/examples/urls.txt --html report.html
 
 # filter against claims the market has already priced in
 provminer mine --query "gas" --input c.json --known known.txt
@@ -84,13 +84,13 @@ provminer mine --query "gas" --input c.json --known known.txt
 provminer mine --query "gas" --input c.json --since 2026-01-01 --until 2026-12-01
 
 # resolve entity aliases so "Nordex SE" and "Nordex" are one company
-provminer mine --query "wind" --input c.json --aliases examples/aliases.json
+provminer mine --query "wind" --input c.json --aliases packages/core/examples/aliases.json
 
 # explain how a single claim would be judged
 provminer score --claim "EU gas storage at 94%" --known known.txt
 
 # report hit rate by confidence band
-provminer calibrate --outcomes examples/outcomes.json
+provminer calibrate --outcomes packages/core/examples/outcomes.json
 
 # run the HTTP API
 provminer serve --port 8080
@@ -196,7 +196,7 @@ Recency decays linearly to zero at `max_age_days`; specificity counts numbers an
 A pipeline that says "confidence 0.9" is making a promise. `provminer calibrate` tests it:
 
 ```
-$ provminer calibrate --outcomes examples/outcomes.json
+$ provminer calibrate --outcomes packages/core/examples/outcomes.json
 # Calibration report
 
 **4/7 held** (57% hit rate), mean confidence 0.77, Brier 0.283.
@@ -278,6 +278,7 @@ See [ROADMAP.md](ROADMAP.md) for what is deliberately out of scope.
 ## Development
 
 ```sh
+cd packages/core
 make test     # pytest
 make lint     # ruff, if installed
 make cov      # coverage
@@ -288,3 +289,45 @@ make serve    # the HTTP API on :8080
 ## License
 
 MIT — see [LICENSE](LICENSE).
+
+## Repository layout
+
+```
+packages/core/     the provenance-miner library (this README). No runtime dependencies.
+packages/common/   code shared by the hosted services: schema, repositories, storage, SSRF guard
+apps/api/          FastAPI service + Alembic migrations
+apps/worker/       RQ worker that runs provminer.Pipeline
+tests/             service tests, run against real Postgres, Redis and MinIO
+```
+
+The library's own `make` targets above are run from `packages/core/`.
+
+## Hosted API (local)
+
+The hosted product ([spec](docs/SAAS-SPEC.md), [decisions](docs/DECISIONS.md)) runs locally with Docker:
+
+```bash
+make up                    # api, worker, postgres, redis, minio; API on :8000
+make seed                  # creates a tenant, prints its API key once
+export KEY=pm_live_...
+
+curl -s -X POST localhost:8000/v1/mine -H "Authorization: Bearer $KEY" \
+  -H 'Content-Type: application/json' -d '{
+    "query": "solid state battery",
+    "candidates": [
+      {"claim": "Toyota plans to launch solid state battery vehicles by 2027.",
+       "url": "https://www.ft.com/content/toyota-solid-state"}
+    ]}'
+# {"id": "<run id>", "status": "queued", "poll_url": "/v1/runs/<run id>"}
+
+curl -s "localhost:8000/v1/runs/<run id>/report?format=md" -H "Authorization: Bearer $KEY"
+```
+
+```bash
+make test     # library tests + service tests (starts postgres, redis, minio)
+make lint     # ruff + mypy
+make smoke    # the curl loop above, asserted, against the running stack
+make down
+```
+
+Configuration is environment-only; see [`.env.example`](.env.example).
