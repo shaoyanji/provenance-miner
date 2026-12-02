@@ -1,0 +1,4 @@
+# Claims the market has already priced in. One per line.
+# Lines starting with # are ignored.
+EU gas storage stood at 94% of capacity at the start of November 2026
+German day-ahead power prices averaged 78 EUR/MWh in September 2026

@@ -1,0 +1,26 @@
+[
+  {
+    "claim": "Nordex received a 1.2 GW turbine order from a Spanish utility in November 2026",
+    "url": "https://example.com/nordex-order",
+    "title": "Nordex lands 1.2 GW Spanish order",
+    "publisher": "Example Wire",
+    "observed_at": "2026-11-18T09:00:00Z",
+    "excerpt": "The order covers 180 turbines for three projects in Aragon.",
+    "tags": ["wind", "orders"],
+    "confidence": 0.82
+  },
+  {
+    "claim": "I think offshore wind will probably beat solar on cost by 2030",
+    "url": "https://example.com/opinion",
+    "title": "A take on wind economics",
+    "observed_at": "2026-11-20T00:00:00Z",
+    "confidence": 0.6
+  },
+  {
+    "claim": "EU gas storage stood at 94% of capacity at the start of November 2026",
+    "url": "https://example.com/gas-storage",
+    "title": "Storage update",
+    "observed_at": "2026-11-02T00:00:00Z",
+    "confidence": 0.88
+  }
+]
