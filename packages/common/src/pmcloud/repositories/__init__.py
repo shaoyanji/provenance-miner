@@ -1,0 +1,25 @@
+"""The repository layer: the only place that builds database queries.
+
+Tenancy is enforced here and nowhere else. Every function takes ``tenant_id``
+as a required argument and puts it in the ``WHERE`` clause, so a route handler
+or a job cannot forget it — it has no way to query without one.
+
+The exceptions are listed in :data:`UNSCOPED` and are exactly the operations
+that cannot have a tenant yet: resolving an API key to its tenant, creating a
+tenant, and the readiness ping. ``tests/test_architecture.py`` fails if a query
+is written outside this package or if a function here drops ``tenant_id``.
+"""
+
+from . import api_keys, health, runs, tenants, usage
+
+# module.function names allowed to run without a tenant_id.
+UNSCOPED = frozenset(
+    {
+        "api_keys.find_active_by_hash",
+        "tenants.create",
+        "tenants.find_by_slug",
+        "health.ping",
+    }
+)
+
+__all__ = ["UNSCOPED", "api_keys", "health", "runs", "tenants", "usage"]

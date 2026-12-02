@@ -1,0 +1,44 @@
+# Tooling config for the monorepo's service code (apps/* and packages/common).
+# packages/core carries its own pyproject.toml and is linted and tested with it.
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests", "apps/worker/tests", "tests"]
+addopts = "-q --import-mode=importlib"
+filterwarnings = [
+    "ignore:Using `httpx` with `starlette.testclient`",
+    "ignore:This process .* is multi-threaded, use of fork:DeprecationWarning",
+]
+markers = [
+    "integration: needs the Postgres, Redis and MinIO services from docker-compose",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+extend-exclude = ["packages/core"]
+
+[tool.ruff.format]
+exclude = ["*.md"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B", "SIM", "ANN", "S", "C4", "RUF"]
+ignore = ["ANN401", "S101"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/tests/**" = ["S105", "S106", "ANN"]
+"tests/**" = ["S105", "S106", "ANN"]
+"conftest.py" = ["S105", "S106", "ANN"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["pmcloud", "pm_api", "pm_worker", "provminer"]
+
+[tool.mypy]
+python_version = "3.11"
+strict = true
+mypy_path = ["packages/common/src", "apps/api/src", "apps/worker/src", "packages/core/src"]
+explicit_package_bases = true
+plugins = ["pydantic.mypy"]
+
+[[tool.mypy.overrides]]
+module = ["rq.*"]
+ignore_missing_imports = true
