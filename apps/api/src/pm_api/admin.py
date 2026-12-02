@@ -1,0 +1,65 @@
+"""Operator CLI (``pm-admin``).
+
+Signup is the dashboard's job (M4). Until then this is how the first tenant and
+its first API key come to exist.
+"""
+
+from __future__ import annotations
+
+import argparse
+import re
+import sys
+from collections.abc import Sequence
+
+from pmcloud import repositories as repo
+from pmcloud.db import session_scope
+from pmcloud.keys import ALL_SCOPES
+from pmcloud.plans import PLANS
+from pmcloud.storage import get_report_store
+
+
+def _slugify(name: str) -> str:
+    return re.sub(r"[^a-z0-9]+", "-", name.lower()).strip("-") or "tenant"
+
+
+def create_tenant(name: str, slug: str | None, plan: str, key_name: str) -> tuple[str, str, str]:
+    """Create a tenant and its first, fully-scoped key. Returns (tenant_id, slug, key)."""
+    slug = slug or _slugify(name)
+    with session_scope() as session:
+        if repo.tenants.find_by_slug(session, slug) is not None:
+            raise SystemExit(f"a tenant with slug {slug!r} already exists")
+        tenant = repo.tenants.create(session, name=name, slug=slug, plan=plan)
+        _, plaintext = repo.api_keys.create(session, tenant.id, name=key_name, scopes=ALL_SCOPES)
+        return str(tenant.id), slug, plaintext
+
+
+def main(argv: Sequence[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="pm-admin", description=__doc__)
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    tenant = sub.add_parser("create-tenant", help="create a tenant and print its first API key")
+    tenant.add_argument("--name", required=True)
+    tenant.add_argument("--slug")
+    tenant.add_argument("--plan", default="free", choices=sorted(PLANS))
+    tenant.add_argument("--key-name", default="default")
+    tenant.add_argument("--quiet", action="store_true", help="print only the API key")
+
+    sub.add_parser("ensure-bucket", help="create the report bucket if it does not exist")
+
+    args = parser.parse_args(argv)
+    if args.command == "create-tenant":
+        tenant_id, slug, key = create_tenant(args.name, args.slug, args.plan, args.key_name)
+        if args.quiet:
+            print(key)
+        else:
+            print(f"tenant:  {tenant_id} ({slug}, {args.plan})")
+            print(f"api key: {key}")
+            print("Store this key now. It is hashed at rest and cannot be shown again.")
+    elif args.command == "ensure-bucket":
+        get_report_store().ensure_bucket()
+        print("bucket ready")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

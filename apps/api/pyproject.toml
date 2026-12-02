@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "provenance-miner-api"
+version = "0.4.0"
+description = "provenance-miner Cloud HTTP API"
+requires-python = ">=3.11"
+dependencies = [
+    "provenance-miner-common",
+    "fastapi>=0.111,<1",
+    "uvicorn[standard]>=0.30,<1",
+    "alembic>=1.13,<2",
+]
+
+[project.scripts]
+pm-admin = "pm_api.admin:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
