@@ -152,6 +152,7 @@ def mark_cancelled(session: Session, tenant_id: uuid.UUID, run_id: uuid.UUID) ->
         values={"status": "cancelled", "finished_at": func.now()},
     )
 
+
 def stale_queued(session: Session, *, older_than_seconds: int, limit: int = 500) -> list[Run]:
     """Runs left ``queued`` long enough that no job can still be coming.
 
