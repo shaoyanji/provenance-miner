@@ -1,0 +1,9 @@
+[
+  {"claim": "Nordex received a 1.2 GW turbine order from a Spanish utility in November 2026", "confidence": 0.82, "held": true},
+  {"claim": "EU gas storage stood at 94% of capacity at the start of November 2026", "confidence": 0.88, "held": true},
+  {"claim": "German day-ahead power prices averaged 82 EUR/MWh in October 2026", "confidence": 0.9, "held": false},
+  {"claim": "A new electrolyser factory opened in Europe recently", "confidence": 0.5, "held": false},
+  {"claim": "Vestas booked a 900 MW order in Poland in October 2026", "confidence": 0.75, "held": true},
+  {"claim": "Spanish solar output rose 12 percent year on year in Q3 2026", "confidence": 0.7, "held": true},
+  {"claim": "EU carbon allowances closed above 90 EUR per tonne in November 2026", "confidence": 0.85, "held": false}
+]

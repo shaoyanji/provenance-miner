@@ -17,10 +17,10 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from dataclasses import dataclass, field, asdict
+from dataclasses import asdict, dataclass, field
 from datetime import datetime, timezone
 from enum import Enum
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 
 class RejectionReason(str, Enum):
@@ -94,6 +94,10 @@ class Evidence:
     provenance: list[ProvenanceStep] = field(default_factory=list)
     excerpt: str = ""
     tags: list[str] = field(default_factory=list)
+    # Expected-impact score in [0, 1]; see Pipeline.impact.
+    impact: float = 0.0
+    # How the claim was found ("llm:...", "page-claims", "feed-title").
+    extraction_note: str = ""
 
     @property
     def fingerprint(self) -> str:
@@ -106,9 +110,11 @@ class Evidence:
             "source": self.source.to_dict(),
             "observed_at": self.observed_at,
             "confidence": round(self.confidence, 4),
+            "impact": round(self.impact, 4),
             "excerpt": self.excerpt,
             "tags": list(self.tags),
             "fingerprint": self.fingerprint,
+            "extraction_note": self.extraction_note,
             "provenance": [s.to_dict() for s in self.provenance],
         }
 
@@ -143,7 +149,7 @@ class MiningReport:
     started_at: str = field(default_factory=lambda: _now())
     finished_at: str = ""
 
-    def finish(self) -> "MiningReport":
+    def finish(self) -> MiningReport:
         self.finished_at = _now()
         return self
 
@@ -181,10 +187,7 @@ class MiningReport:
 
 
 _STOPWORDS = frozenset(
-    """
-    a an and are as at be been but by for from had has have if in into is it its
-    of on or that the their then there these they this to was were will with
-    """.split()
+    ["a", "an", "and", "are", "as", "at", "be", "been", "but", "by", "for", "from", "had", "has", "have", "if", "in", "into", "is", "it", "its", "of", "on", "or", "that", "the", "their", "then", "there", "these", "they", "this", "to", "was", "were", "will", "with"]
 )
 
 _NON_WORD = re.compile(r"[^a-z0-9 ]+")
@@ -257,7 +260,11 @@ def render_markdown(report: MiningReport) -> str:
             lines.append(f"- **Source:** [{e.source.title or e.source.domain}]({e.source.url})")
             lines.append(f"- **Observed:** {e.observed_at}")
             lines.append(f"- **Confidence:** {e.confidence:.2f}")
+            if e.impact:
+                lines.append(f"- **Impact:** {e.impact:.2f}")
             lines.append(f"- **Fingerprint:** `{e.fingerprint}`")
+            if e.extraction_note:
+                lines.append(f"- **Extracted by:** {e.extraction_note}")
             if e.excerpt:
                 lines.append(f"- **Excerpt:** “{e.excerpt}”")
             if e.provenance:
