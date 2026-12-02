@@ -4,8 +4,8 @@ name: mine
 #
 # Configure with repository variables (Settings → Variables → Actions):
 #   PROVMINER_QUERY   what to look for, e.g. "EU energy market catalysts"
-#   PROVMINER_URLS    path to a URL list in the repo, e.g. examples/urls.txt
-#   PROVMINER_KNOWN   path to a known-claims file, e.g. examples/known.txt
+#   PROVMINER_URLS    path to a URL list in the repo, e.g. packages/core/examples/urls.txt
+#   PROVMINER_KNOWN   path to a known-claims file, e.g. packages/core/examples/known.txt
 # and optionally a secret PROVMINER_ALIASES pointing at an aliases JSON path.
 #
 # The PR is opened by peter-evans/create-pull-request, so the report lands as a
@@ -37,7 +37,7 @@ jobs:
           python-version: "3.12"
 
       - name: install
-        run: pip install -e .
+        run: pip install -e packages/core
 
       - name: mine
         env:
@@ -48,8 +48,8 @@ jobs:
         run: |
           set -euo pipefail
           QUERY="${QUERY:-energy market catalysts}"
-          URLS="${URLS:-examples/urls.txt}"
-          KNOWN="${KNOWN:-examples/known.txt}"
+          URLS="${URLS:-packages/core/examples/urls.txt}"
+          KNOWN="${KNOWN:-packages/core/examples/known.txt}"
 
           mkdir -p reports
           STAMP="$(date -u +%Y-%m-%d)"
