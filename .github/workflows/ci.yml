@@ -68,8 +68,8 @@ jobs:
           ruff format --check .
       - name: types
         run: mypy packages/common/src apps/api/src apps/worker/src
-      - name: start postgres, redis, minio
-        run: docker compose up -d --wait postgres redis minio
+      - name: start postgres, redis, minio, stripe-mock
+        run: docker compose --profile test up -d --wait postgres redis minio stripe-mock
       - name: test (includes the full-loop integration test)
         run: pytest -ra
       - name: service logs

@@ -55,3 +55,24 @@ silent or ambiguous. One line of reasoning each.
 
 34. **`/readyz` failure is a 503 in the standard error shape**, naming the failed dependency in `message`. "Single error shape" is taken literally.
 35. **A caller-supplied `X-Request-Id` is honoured only if it matches `[A-Za-z0-9._-]{1,64}`.** It lets customers correlate, without letting them inject into logs or headers.
+
+## Billing (M3)
+
+36. **Each paid plan is one subscription with two prices: a flat licensed price and a graduated metered price on the claims meter** (first N claims at 0, the rest at the overage rate). This lets Stripe compute overage from raw usage, so we report totals and never do invoice arithmetic ourselves.
+37. **Prices are found by lookup key (`pm_<plan>_base`, `pm_<plan>_claims`), created by `pm-admin stripe-setup`.** No Stripe price ids in config, and the same code works in test and live mode.
+38. **Subscriptions are anchored to the first of the next UTC month.** The spec's quota is a calendar month; anchoring makes Stripe's invoice period and our `period` column the same thing.
+39. **The plan changes only when a webhook says so, never on the checkout redirect.** A redirect proves nothing about payment.
+40. **Webhook handlers re-fetch the subscription from Stripe instead of trusting the event body.** Stripe does not guarantee delivery order; the fetch makes a stale event harmless.
+41. **Webhook events are deduplicated by event id in a `stripe_events` table, claimed in the same transaction as their effect.** A failed handler rolls the claim back so Stripe's retry is processed.
+42. **The webhook signature is verified with our own HMAC check rather than the SDK helper.** It is twenty lines, has no dependency on the SDK's event model, and is tested against tampering, wrong secrets and replays (5 minute tolerance).
+43. **Usage reporting is an outbox (`usage_reports`).** Unreported `usage_events` are summed into a row with a stable identifier, committed, then sent as a Stripe meter event with that identifier, then stamped. A crash at any point is retried with the same identifier, which Stripe deduplicates, so usage is neither lost nor double-billed.
+44. **Only tenants with a live Stripe subscription are reported and only they get overage.** A paid plan granted by an operator (no subscription) keeps a hard stop at its included claims: there is nobody to invoice.
+45. **The monthly run cap still applies to subscribed plans.** The spec meters claims only; runs stay a hard limit.
+46. **The 7-day grace period starts at the first failed invoice and is not restarted by later failures.** Otherwise Stripe's own retries would extend it indefinitely.
+47. **After the grace period only new runs are refused (402 `plan_required`).** Reports, run history, `/v1/usage` and the billing portal stay available: the customer needs them to fix the problem, and the spec says not to take data away.
+48. **Any terminal subscription status (`canceled`, `unpaid`, `incomplete_expired`) downgrades to free**, not only `customer.subscription.deleted`. The Stripe customer id is kept so re-subscribing reuses it.
+49. **A `billing` API-key scope guards checkout and portal.** It is not in the default scopes, so a key handed to a CI job cannot open a billing session.
+50. **Without `STRIPE_SECRET_KEY` the service runs with billing off:** quotas and `/v1/usage` work, `/v1/billing/*` returns 503. `docker compose up` on a clean machine must not need a Stripe account.
+51. **The daily cron is a `billing-cron` compose service looping `pm-admin report-usage`.** No new scheduler dependency; in production any cron can run the same command.
+52. **`/v1/usage` reports `used`, `in_flight`, `limit` and `remaining` per meter.** Queued runs reserve quota (decision in Runs), so showing only `used` would not explain a 429.
+53. **Tests use an in-memory provider for behaviour and stripe-mock for request validity.** stripe-mock checks every call against Stripe's OpenAPI spec but is stateless, so neither alone is enough. Nothing has been run against a real Stripe account.

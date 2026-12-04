@@ -16,6 +16,13 @@ x-app-env: &app-env
   LOG_LEVEL: ${LOG_LEVEL:-INFO}
   RUN_TIMEOUT_SECONDS: ${RUN_TIMEOUT_SECONDS:-300}
   REPORT_URL_TTL_SECONDS: ${REPORT_URL_TTL_SECONDS:-900}
+  # Billing is off until STRIPE_SECRET_KEY is set; quota and /v1/usage work without it.
+  STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+  STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+  STRIPE_API_BASE: ${STRIPE_API_BASE:-}
+  STRIPE_METER_EVENT_NAME: ${STRIPE_METER_EVENT_NAME:-pm_claims}
+  BILLING_RETURN_URL: ${BILLING_RETURN_URL:-http://localhost:8000/}
+  USAGE_REPORT_INTERVAL_SECONDS: ${USAGE_REPORT_INTERVAL_SECONDS:-86400}
 
 x-api-image: &api-image
   build:
@@ -104,6 +111,35 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
       redis: { condition: service_healthy }
+
+  # The daily cron of spec section 6: sends unreported claim usage to Stripe.
+  # Idle when STRIPE_SECRET_KEY is unset. A failed pass is retried next time
+  # with the same identifiers, so it can never double-bill.
+  billing-cron:
+    <<: *api-image
+    command:
+      - sh
+      - -c
+      - |
+        if [ -z "$$STRIPE_SECRET_KEY" ]; then
+          echo "STRIPE_SECRET_KEY is not set; usage reporting is off"
+          exec sleep infinity
+        fi
+        while true; do
+          pm-admin report-usage || echo "usage report failed; retrying next pass"
+          sleep "$$USAGE_REPORT_INTERVAL_SECONDS"
+        done
+    environment: *app-env
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  # Test-only: validates Stripe requests against Stripe's OpenAPI spec.
+  # Started by `make test`, never by a plain `docker compose up`.
+  stripe-mock:
+    image: stripe/stripe-mock:v0.197.0
+    profiles: ["test"]
+    ports:
+      - "127.0.0.1:${STRIPE_MOCK_PORT:-12111}:12111"
 
 volumes:
   pgdata:

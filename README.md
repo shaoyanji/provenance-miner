@@ -324,10 +324,31 @@ curl -s "localhost:8000/v1/runs/<run id>/report?format=md" -H "Authorization: Be
 ```
 
 ```bash
-make test     # library tests + service tests (starts postgres, redis, minio)
+make test     # library tests + service tests (starts postgres, redis, minio, stripe-mock)
 make lint     # ruff + mypy
 make smoke    # the curl loop above, asserted, against the running stack
 make down
 ```
+
+### Billing
+
+Billing is off until `STRIPE_SECRET_KEY` is set; quotas and `GET /v1/usage` work without it.
+
+```bash
+# .env: STRIPE_SECRET_KEY=sk_test_...  STRIPE_WEBHOOK_SECRET=whsec_...
+make up
+make stripe-setup          # once per Stripe account: meter, products, prices
+
+curl -s localhost:8000/v1/usage -H "Authorization: Bearer $KEY"
+curl -s -X POST localhost:8000/v1/billing/checkout -H "Authorization: Bearer $KEY" \
+  -H 'Content-Type: application/json' -d '{"plan": "starter"}'      # {"url": "https://checkout.stripe.com/..."}
+curl -s -X POST localhost:8000/v1/billing/portal -H "Authorization: Bearer $KEY"
+```
+
+Point a Stripe webhook endpoint at `POST /webhooks/stripe` with the events
+`checkout.session.completed`, `customer.subscription.created|updated|deleted`,
+`invoice.payment_failed` and `invoice.paid`
+(locally: `stripe listen --forward-to localhost:8000/webhooks/stripe`).
+The `billing-cron` service reports claim usage to Stripe once a day.
 
 Configuration is environment-only; see [`.env.example`](.env.example).
