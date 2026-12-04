@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "provenance-miner-common"
+version = "0.4.0"
+description = "Shared platform code for provenance-miner Cloud: settings, models, repositories, storage"
+requires-python = ">=3.11"
+dependencies = [
+    "provenance-miner",
+    "sqlalchemy>=2.0.30,<3",
+    "psycopg[binary]>=3.1.18,<4",
+    "pydantic>=2.7,<3",
+    "pydantic-settings>=2.2,<3",
+    "redis>=5.0,<7",
+    "rq>=2.0,<3",
+    "boto3>=1.34,<2",
+    "stripe>=12,<18",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+pmcloud = ["py.typed"]

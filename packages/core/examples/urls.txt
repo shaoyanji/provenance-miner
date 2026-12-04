@@ -1,0 +1,4 @@
+# Seed URLs for a live mine. One per line; # starts a comment.
+# provminer mine --query "energy" --urls examples/urls.txt --out report.md
+https://www.energy-storage.news/feed/
+https://www.rechargenews.com/rss

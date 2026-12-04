@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "provenance-miner-worker"
+version = "0.4.0"
+description = "provenance-miner Cloud run worker"
+requires-python = ">=3.11"
+dependencies = [
+    "provenance-miner-common",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
