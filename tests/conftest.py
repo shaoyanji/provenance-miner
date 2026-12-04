@@ -29,6 +29,10 @@ def _load_env_defaults() -> None:
     # A queue of our own, so a developer's running worker never steals test jobs.
     os.environ["QUEUE_NAME"] = f"runs-test-{uuid.uuid4().hex[:8]}"
     os.environ["LOG_LEVEL"] = "WARNING"
+    # Not a real secret: it only signs the webhook payloads these tests build.
+    os.environ["STRIPE_WEBHOOK_SECRET"] = "whsec_test_only"
+    # The API tests use an in-memory provider; no test may reach real Stripe.
+    os.environ.pop("STRIPE_SECRET_KEY", None)
 
 
 _load_env_defaults()
@@ -129,3 +133,52 @@ CANDIDATES = [
 @pytest.fixture
 def mine_body() -> dict:
     return {"query": "solid state battery", "candidates": [dict(c) for c in CANDIDATES]}
+
+
+WEBHOOK_SECRET = os.environ["STRIPE_WEBHOOK_SECRET"]
+
+
+class FakeBilling:
+    """An in-memory payment provider that records what it was asked to do."""
+
+    def __init__(self) -> None:
+        self.customers: list[str] = []
+        self.checkouts: list[tuple[str, str]] = []
+        self.subscriptions: dict[str, dict] = {}
+        self.meter_events: dict[str, tuple[str, int]] = {}
+        self.fail_reports = False
+
+    def create_customer(self, tenant) -> str:
+        customer_id = f"cus_{uuid.uuid4().hex[:14]}"
+        self.customers.append(customer_id)
+        return customer_id
+
+    def checkout_url(self, tenant, customer_id: str, plan: str) -> str:
+        self.checkouts.append((customer_id, plan))
+        return f"https://checkout.stripe.test/{customer_id}/{plan}"
+
+    def portal_url(self, customer_id: str) -> str:
+        return f"https://portal.stripe.test/{customer_id}"
+
+    def subscription(self, subscription_id: str) -> dict:
+        return self.subscriptions[subscription_id]
+
+    def report_claims(self, customer_id: str, quantity: int, *, identifier: str, timestamp) -> None:
+        from pmcloud.billing import BillingError
+
+        if self.fail_reports:
+            raise BillingError("stripe is down")
+        # Stripe deduplicates on the identifier; so does the fake.
+        self.meter_events.setdefault(identifier, (customer_id, quantity))
+
+    def claims_for(self, customer_id: str) -> int:
+        return sum(q for c, q in self.meter_events.values() if c == customer_id)
+
+
+@pytest.fixture
+def billing(client: TestClient) -> FakeBilling:
+    from pmcloud.billing import get_billing
+
+    fake = FakeBilling()
+    client.app.dependency_overrides[get_billing] = lambda: fake
+    return fake
