@@ -57,6 +57,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         help="defaults to settings.stale_queued_run_seconds",
     )
 
+    sub.add_parser(
+        "stripe-setup",
+        help="create the Stripe meter, products and prices (safe to re-run)",
+    )
+    sub.add_parser(
+        "report-usage",
+        help="send unreported claim usage to Stripe; run from cron, hourly or daily",
+    )
+
     args = parser.parse_args(argv)
     if args.command == "create-tenant":
         tenant_id, slug, key = create_tenant(args.name, args.slug, args.plan, args.key_name)
@@ -76,6 +85,22 @@ def main(argv: Sequence[str] | None = None) -> int:
         with session_scope() as session:
             count = repo.runs.reap_stale_queued(session, older_than_seconds=threshold)
         print(f"failed {count} stale queued run(s) older than {threshold}s")
+    elif args.command in ("stripe-setup", "report-usage"):
+        from pmcloud.billing import get_billing, report_usage
+
+        billing = get_billing()
+        if billing is None:
+            raise SystemExit("STRIPE_SECRET_KEY is not set")
+        if args.command == "stripe-setup":
+            for name, stripe_id in billing.setup().items():
+                print(f"{name}: {stripe_id}")
+        else:
+            summary = report_usage(billing)
+            print(
+                f"reported {summary.claims} claim(s) in {summary.reports} report(s) "
+                f"for {summary.tenants} subscribed tenant(s); {summary.failed} failed"
+            )
+            return 1 if summary.failed else 0
     return 0
 
 

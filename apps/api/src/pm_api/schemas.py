@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import date, datetime
 from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -11,11 +11,11 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pmcloud.keys import ALL_SCOPES, DEFAULT_SCOPES
 from pmcloud.models import Run
 
-Scope = Literal["mine", "read", "keys"]
+Scope = Literal["mine", "read", "keys", "billing"]
 RunStatus = Literal["queued", "running", "succeeded", "failed", "cancelled"]
 ReportFormat = Literal["json", "md", "html"]
 
-assert set(ALL_SCOPES) == {"mine", "read", "keys"}  # keep the Literal in step
+assert set(ALL_SCOPES) == {"mine", "read", "keys", "billing"}  # keep the Literal in step
 
 
 class _Strict(BaseModel):
@@ -172,3 +172,42 @@ class KeyCreated(KeyOut):
 
 class KeyList(BaseModel):
     data: list[KeyOut]
+
+
+# -- usage and billing ------------------------------------------------------
+
+
+class Meter(BaseModel):
+    used: int = Field(description="Billed this period.")
+    in_flight: int = Field(description="Reserved by runs that are queued or running.")
+    limit: int | None = Field(description="Included in the plan. null means unlimited.")
+    remaining: int | None = Field(description="null when unlimited or when overage is billed.")
+
+
+class ClaimMeter(Meter):
+    overage: int = Field(description="Claims used beyond the included amount.")
+    overage_billed: bool = Field(
+        description="true: usage past the limit is billed. false: it is a hard stop."
+    )
+    overage_cents_per_1k: int | None
+
+
+class UsageOut(BaseModel):
+    plan: str
+    status: str
+    period: date
+    resets_at: date
+    runs: Meter
+    claims: ClaimMeter
+    fetches: int
+    access_ends_at: datetime | None = Field(
+        description="Set while a payment is overdue: when new runs will be refused."
+    )
+
+
+class CheckoutRequest(_Strict):
+    plan: Literal["starter", "pro"]
+
+
+class BillingUrl(BaseModel):
+    url: str

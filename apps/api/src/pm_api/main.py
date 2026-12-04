@@ -12,7 +12,7 @@ from pmcloud.settings import get_settings
 
 from .errors import install_error_handlers
 from .middleware import RequestContextMiddleware
-from .routes import health, keys, mine, runs
+from .routes import billing, health, keys, mine, runs, usage
 
 
 def _reap_stale_runs() -> None:
@@ -55,7 +55,7 @@ def create_app() -> FastAPI:
     install_error_handlers(app)
     app.add_middleware(RequestContextMiddleware, max_body_bytes=settings.max_body_bytes)
     _reap_stale_runs()
-    for module in (health, mine, runs, keys):
+    for module in (health, mine, runs, keys, usage, billing):
         app.include_router(module.router)
     return app
 

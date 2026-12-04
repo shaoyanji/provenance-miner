@@ -101,3 +101,4 @@ def require_scope(scope: str) -> Callable[[Principal], Principal]:
 CanMine = Annotated[Principal, Depends(require_scope("mine"))]
 CanRead = Annotated[Principal, Depends(require_scope("read"))]
 CanManageKeys = Annotated[Principal, Depends(require_scope("keys"))]
+CanManageBilling = Annotated[Principal, Depends(require_scope("billing"))]
