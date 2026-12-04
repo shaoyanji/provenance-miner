@@ -42,6 +42,14 @@ class Settings(BaseSettings):
     # anything queued longer than this.
     stale_queued_run_seconds: int = Field(default=900, ge=60)
 
+    # -- billing (optional: without a secret key the billing endpoints are off) --
+    stripe_secret_key: str | None = None
+    stripe_webhook_secret: str | None = None
+    stripe_api_base: str | None = None  # only set to point at stripe-mock
+    stripe_meter_event_name: str = "pm_claims"
+    # Where Stripe sends the customer back to after checkout or the portal.
+    billing_return_url: str = "http://localhost:8000/"
+
     # -- worker fetching -------------------------------------------------
     fetch_cache_dir: str = "/tmp/provminer-cache"  # noqa: S108 - overridable scratch dir
     fetch_cache_ttl_seconds: int = Field(default=3600, ge=0)

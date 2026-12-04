@@ -16,6 +16,7 @@ dependencies = [
     "redis>=5.0,<7",
     "rq>=2.0,<3",
     "boto3>=1.34,<2",
+    "stripe>=12,<18",
 ]
 
 [tool.setuptools.packages.find]

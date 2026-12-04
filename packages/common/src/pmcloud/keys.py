@@ -12,7 +12,7 @@ import secrets
 
 KEY_PREFIX = "pm_live_"
 DISPLAY_PREFIX_LENGTH = 8
-ALL_SCOPES = ("mine", "read", "keys")
+ALL_SCOPES = ("mine", "read", "keys", "billing")
 DEFAULT_SCOPES = ("mine", "read")
 
 

@@ -10,7 +10,7 @@ tenant, and the readiness ping. ``tests/test_architecture.py`` fails if a query
 is written outside this package or if a function here drops ``tenant_id``.
 """
 
-from . import api_keys, health, runs, tenants, usage
+from . import api_keys, billing, health, runs, tenants, usage
 
 # module.function names allowed to run without a tenant_id.
 UNSCOPED = frozenset(
@@ -23,7 +23,13 @@ UNSCOPED = frozenset(
         # tenant's orphaned queued runs. It cannot take a tenant_id because it
         # does not know which tenants are affected until it looks.
         "runs.reap_stale_queued",
+        # Stripe webhooks name a customer, not a tenant, and are deduplicated
+        # before any tenant is resolved. The usage reporter walks every
+        # subscribed tenant, then does all its work through scoped functions.
+        "billing.find_tenant_by_customer",
+        "billing.claim_event",
+        "billing.billable_tenant_ids",
     }
 )
 
-__all__ = ["UNSCOPED", "api_keys", "health", "runs", "tenants", "usage"]
+__all__ = ["UNSCOPED", "api_keys", "billing", "health", "runs", "tenants", "usage"]

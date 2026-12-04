@@ -105,7 +105,7 @@ def test_the_detector_ignores_innocent_code() -> None:
 
 def test_every_repository_function_requires_tenant_id() -> None:
     checked = 0
-    for module_name in ("api_keys", "runs", "tenants", "usage", "health"):
+    for module_name in ("api_keys", "billing", "runs", "tenants", "usage", "health"):
         module = getattr(repositories, module_name)
         for name, fn in inspect.getmembers(module, inspect.isfunction):
             if fn.__module__ != module.__name__ or name.startswith("_"):
@@ -124,9 +124,10 @@ def test_every_repository_function_requires_tenant_id() -> None:
 
 
 def test_unscoped_allowlist_is_small_and_real() -> None:
-    # 5: key resolution, tenant creation, tenant lookup, readiness, and the
-    # cross-tenant stale-run reaper.
-    assert len(repositories.UNSCOPED) <= 5
+    # 8: key resolution, tenant creation, tenant lookup, readiness, the
+    # cross-tenant stale-run reaper, and three for Stripe (customer -> tenant,
+    # webhook dedupe, the list of subscribed tenants).
+    assert len(repositories.UNSCOPED) <= 8
     for qualified in repositories.UNSCOPED:
         module_name, _, name = qualified.partition(".")
         assert callable(getattr(getattr(repositories, module_name), name))

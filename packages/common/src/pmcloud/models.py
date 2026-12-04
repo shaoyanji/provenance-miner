@@ -43,6 +43,8 @@ class Tenant(Base):
     stripe_customer_id: Mapped[str | None] = mapped_column(Text, unique=True)
     plan: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'free'"))
     status: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("'active'"))
+    stripe_subscription_id: Mapped[str | None] = mapped_column(Text, unique=True)
+    past_due_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=_NOW
     )
@@ -161,3 +163,36 @@ class Outcome(Base):
 
 RUN_STATUSES = ("queued", "running", "succeeded", "failed", "cancelled")
 TERMINAL_STATUSES = ("succeeded", "failed", "cancelled")
+
+
+class StripeEvent(Base):
+    """A processed Stripe webhook event. The primary key deduplicates redeliveries."""
+
+    __tablename__ = "stripe_events"
+
+    id: Mapped[str] = mapped_column(Text, primary_key=True)
+    type: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=_NOW
+    )
+
+
+class UsageReport(Base):
+    """One batch of metered usage sent (or about to be sent) to Stripe."""
+
+    __tablename__ = "usage_reports"
+    __table_args__ = (Index("usage_reports_tenant_id_idx", "tenant_id", "through_event_id"),)
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)
+    tenant_id: Mapped[uuid.UUID] = mapped_column(
+        UUID(as_uuid=True), ForeignKey("tenants.id", ondelete="CASCADE"), nullable=False
+    )
+    period: Mapped[date] = mapped_column(Date, nullable=False)
+    through_event_id: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    quantity: Mapped[int] = mapped_column(Integer, nullable=False)
+    event_timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    identifier: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    reported_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=_NOW
+    )

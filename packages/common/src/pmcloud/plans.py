@@ -12,13 +12,40 @@ class PlanLimits:
     claims_per_month: int | None
     # Fetching customer-supplied URLs ("source.urls") is the paid-tier feature.
     url_sources: bool
+    # Monthly base price and the price of 1,000 claims beyond the included
+    # amount, in US cents. ``None`` overage means a hard stop at the cap.
+    price_cents: int | None = 0
+    overage_cents_per_1k: int | None = None
+
+    @property
+    def self_serve(self) -> bool:
+        """Whether the plan can be bought through checkout."""
+        return bool(self.price_cents) and self.overage_cents_per_1k is not None
+
+
+# How long a tenant with a failed payment keeps full access (spec section 6).
+PAST_DUE_GRACE_DAYS = 7
 
 
 PLANS: dict[str, PlanLimits] = {
     "free": PlanLimits(runs_per_month=100, claims_per_month=5_000, url_sources=False),
-    "starter": PlanLimits(runs_per_month=1_000, claims_per_month=100_000, url_sources=True),
-    "pro": PlanLimits(runs_per_month=10_000, claims_per_month=1_000_000, url_sources=True),
-    "enterprise": PlanLimits(runs_per_month=None, claims_per_month=None, url_sources=True),
+    "starter": PlanLimits(
+        runs_per_month=1_000,
+        claims_per_month=100_000,
+        url_sources=True,
+        price_cents=4_900,
+        overage_cents_per_1k=40,
+    ),
+    "pro": PlanLimits(
+        runs_per_month=10_000,
+        claims_per_month=1_000_000,
+        url_sources=True,
+        price_cents=29_900,
+        overage_cents_per_1k=25,
+    ),
+    "enterprise": PlanLimits(
+        runs_per_month=None, claims_per_month=None, url_sources=True, price_cents=None
+    ),
 }
 
 
